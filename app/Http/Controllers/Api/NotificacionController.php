@@ -118,8 +118,8 @@ class NotificacionController extends Controller
         return [
             'id' => $n->id,
             'tipo' => $n->tipo->value,
-            'titulo' => $n->titulo,
-            'mensaje' => $n->mensaje,
+            'titulo' => $n->tituloVisible(),
+            'mensaje' => $n->mensajeVisible(),
             'url' => $n->url,
             'leida' => $n->estaLeida(),
             'leida_at' => $n->leida_at?->toISOString(),

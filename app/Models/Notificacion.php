@@ -54,4 +54,25 @@ class Notificacion extends Model
     {
         return $this->leida_at !== null;
     }
+
+    /**
+     * Título que se muestra. Los avisos de corrección guardados antes del 27-nov dicen «Corrección respondida»; se presentan como
+     * «Corrección enviada» (el aspirante entregó cambios que aún pueden estar por revisar) sin reescribir las filas.
+     */
+    public function tituloVisible(): string
+    {
+        return $this->tipo === TipoNotificacion::CorreccionRespondida && $this->titulo === 'Corrección respondida'
+            ? 'Corrección enviada'
+            : $this->titulo;
+    }
+
+    /** Mensaje que se muestra, con la misma compatibilidad que el título para los avisos de corrección antiguos. */
+    public function mensajeVisible(): string
+    {
+        if ($this->tipo !== TipoNotificacion::CorreccionRespondida || ! str_contains($this->mensaje, ' respondió la corrección ')) {
+            return $this->mensaje;
+        }
+
+        return rtrim(str_replace(' respondió la corrección ', ' envió la corrección ', $this->mensaje), '.').'. Queda pendiente de revisión.';
+    }
 }
