@@ -18,6 +18,7 @@ class SeleccionCalificacionCorreccionTest extends TestCase
     {
         [$seleccionador, $convocatoria, $postulacion] = $this->escenario();
         $cuerpo = ['nota' => 8.5, 'fecha_realizacion' => '2026-11-10', 'observacion' => 'Puntual'];
+        $this->citaProgramada($postulacion, 'entrevista'); // primero se cita
 
         $this->actingAs($seleccionador)->putJson($this->url($convocatoria, $postulacion, 'entrevista'), $cuerpo)->assertCreated();
         $this->actingAs($seleccionador)->putJson($this->url($convocatoria, $postulacion, 'entrevista'), $cuerpo)->assertOk();
@@ -32,6 +33,7 @@ class SeleccionCalificacionCorreccionTest extends TestCase
     {
         [$seleccionador, $convocatoria, $postulacion] = $this->escenario();
         $segundo = $this->seleccionador(Ficha::first());
+        $this->citaProgramada($postulacion, 'entrevista'); // primero se cita
         $this->actingAs($seleccionador)->putJson($this->url($convocatoria, $postulacion, 'entrevista'), ['nota' => 6, 'fecha_realizacion' => '2026-11-09', 'observacion' => 'Primera'])->assertCreated();
 
         // Sin motivo no se corrige.

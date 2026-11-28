@@ -34,4 +34,20 @@ class SeleccionCalificacionCorreccion extends Model
     {
         return $this->belongsTo(User::class, 'corregido_por');
     }
+
+    /** Forma en que la API entrega la corrección (pantalla de calificaciones). */
+    public function presentar(): array
+    {
+        return [
+            'nota_anterior' => (string) $this->nota_anterior,
+            'nota_nueva' => (string) $this->nota_nueva,
+            'fecha_anterior' => $this->fecha_anterior->toDateString(),
+            'fecha_nueva' => $this->fecha_nueva->toDateString(),
+            'observacion_anterior' => $this->observacion_anterior,
+            'observacion_nueva' => $this->observacion_nueva,
+            'motivo' => $this->motivo,
+            'corregida_por' => $this->corrector?->name,
+            'corregida_en' => $this->created_at?->toIso8601String(),
+        ];
+    }
 }

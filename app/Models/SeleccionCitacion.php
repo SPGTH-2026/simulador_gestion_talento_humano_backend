@@ -15,6 +15,9 @@ class SeleccionCitacion extends Model
 
     public const CANCELADA = 'cancelada';
 
+    /** Su nota ya se registró: deja de ser vigente y queda como antecedente. Ver App\Services\Citaciones\CitasDeCalificacion. */
+    public const REALIZADA = 'realizada';
+
     protected $table = 'seleccion_citaciones';
 
     protected $fillable = [

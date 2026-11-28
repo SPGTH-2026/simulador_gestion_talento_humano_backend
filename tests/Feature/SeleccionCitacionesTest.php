@@ -1,7 +1,7 @@
 <?php
 
 // Citaciones de Selección: permisos y alcance, fechas en hora de Colombia, enlaces seguros, una cita vigente por postulación y
-// actividad (doble clic y solicitudes repetidas), historial, cancelación y que no condicionan nada de las calificaciones.
+// actividad (doble clic y solicitudes repetidas), historial y cancelación. La regla «primero citar, después calificar» está en SeleccionCitaAntesDeNotaTest.
 
 namespace Tests\Feature;
 
@@ -241,15 +241,14 @@ class SeleccionCitacionesTest extends TestCase
         $this->assertSame(0, SeleccionCitacion::count());
     }
 
-    public function test_una_cita_no_es_requisito_para_calificar_ni_cambia_el_resultado(): void
+    public function test_cancelar_la_cita_de_otra_actividad_no_cambia_las_notas_ni_el_resultado(): void
     {
         [$seleccionador, $convocatoria, $postulacion] = $this->escenario();
 
-        // Sin ninguna cita se puede calificar.
         $this->calificar($seleccionador, $convocatoria, $postulacion, 'entrevista', ['nota' => 8])->assertCreated();
         $antes = $this->actingAs($seleccionador)->getJson($this->url($convocatoria, $postulacion))->json('data');
 
-        // Programar o cancelar citas después no altera las notas ni el resultado.
+        // Programar y cancelar la cita de la prueba técnica no altera la nota de la entrevista ni el resultado.
         $id = $this->programar($seleccionador, $convocatoria, $postulacion, ['actividad' => 'prueba_tecnica'])->json('data.id');
         $this->actingAs($seleccionador)->postJson($this->urlCita($convocatoria, $postulacion, "/{$id}/cancelar"), ['motivo' => 'Se reprogramará más adelante.'])->assertOk();
         $despues = $this->actingAs($seleccionador)->getJson($this->url($convocatoria, $postulacion))->json('data');

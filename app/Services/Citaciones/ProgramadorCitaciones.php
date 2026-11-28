@@ -19,13 +19,14 @@ use Illuminate\Validation\ValidationException;
 /**
  * Programar, reprogramar y cancelar citas de Selección. Todo ocurre en una transacción con la convocatoria bloqueada (la misma fila
  * que usan las calificaciones y la configuración): dos solicitudes simultáneas o un doble clic no duplican la cita vigente. Reenviar
- * lo mismo no hace nada (ni historial ni aviso). Las citas no condicionan las calificaciones ni la elegibilidad.
+ * lo mismo no hace nada (ni historial ni aviso). Una nota nueva exige la cita vigente de su actividad y la cierra como «realizada»; una
+ * cita realizada ya no se reprograma ni se cancela, y una actividad calificada no admite citas nuevas (ver CitasDeCalificacion).
  */
 final class ProgramadorCitaciones
 {
     use ResultadosDocumentales;
 
-    public function __construct(private AvisosCitaciones $avisos) {}
+    public function __construct(private AvisosCitaciones $avisos, private CitasDeCalificacion $citas) {}
 
     /** @param array{fecha_hora: \Carbon\CarbonInterface, lugar_o_enlace: string, indicaciones: ?string} $d @return array{0: SeleccionCitacion, 1: bool} cita y si se creó */
     public function programar(User $actor, int $convocatoriaId, int $postulacionId, string $actividad, array $d): array
@@ -33,6 +34,9 @@ final class ProgramadorCitaciones
         try {
             return DB::transaction(function () use ($actor, $convocatoriaId, $postulacionId, $actividad, $d) {
                 $postulacion = $this->contexto($convocatoriaId, $postulacionId, $actividad);
+                if ($this->citas->yaCalificada($postulacion->id, $actividad)) {
+                    $this->rechazar('actividad', 'Esta actividad ya tiene nota registrada: no admite citas nuevas.');
+                }
                 $vigente = SeleccionCitacion::query()
                     ->where('postulacion_id', $postulacion->id)->where('actividad', $actividad)->where('vigente', true)
                     ->lockForUpdate()->first();
@@ -80,6 +84,9 @@ final class ProgramadorCitaciones
     {
         return DB::transaction(function () use ($actor, $convocatoriaId, $postulacionId, $citacionId, $motivo) {
             $cita = $this->citaBloqueada($convocatoriaId, $postulacionId, $citacionId);
+            if ($cita->estado === SeleccionCitacion::REALIZADA) {
+                $this->rechazar('citacion', 'La cita ya se realizó (su nota está registrada): no se puede cancelar.');
+            }
             if ($cita->estado === SeleccionCitacion::CANCELADA) {
                 // Reenviar la misma cancelación no hace nada; con otro motivo, es un error claro.
                 return $cita->motivo_cancelacion === $motivo ? [$cita, false] : $this->rechazar('citacion', 'La cita ya está cancelada.');
@@ -130,6 +137,9 @@ final class ProgramadorCitaciones
 
     private function exigirProgramada(SeleccionCitacion $cita): void
     {
+        if ($cita->estado === SeleccionCitacion::REALIZADA) {
+            $this->rechazar('citacion', 'La cita ya se realizó (su nota está registrada): no se puede reprogramar.');
+        }
         if ($cita->estado !== SeleccionCitacion::PROGRAMADA) {
             $this->rechazar('citacion', 'La cita está cancelada: programa una nueva.');
         }
