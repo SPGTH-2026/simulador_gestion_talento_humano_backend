@@ -143,6 +143,13 @@ class NotificacionesPorRolTest extends TestCase
         $this->actingAs($p['aspirante'])->postJson("/api/postulaciones/{$postulacion->id}/correccion/enviar")->assertOk();
 
         $this->assertSame($this->ids([$p['instructor'], $p['evaluador']]), $this->recibidos('correccion_respondida'));
+
+        // El aviso lleva a la revisión de ESA postulación, y repetir el envío (doble clic, reintento) no lo duplica.
+        $aviso = \App\Models\Notificacion::where('user_id', $p['evaluador']->id)->where('tipo', 'correccion_respondida')->sole();
+        $this->assertSame("/evaluacion/evaluar/{$postulacion->id}", $aviso->url);
+        $this->actingAs($p['aspirante'])->postJson("/api/postulaciones/{$postulacion->id}/correccion/enviar")->assertOk();
+        $this->assertSame(1, \App\Models\Notificacion::where('tipo', 'correccion_respondida')->where('user_id', $p['evaluador']->id)->count());
+        $this->assertSame($this->ids([$p['instructor'], $p['evaluador']]), $this->recibidos('correccion_respondida'));
     }
 
     public function test_evaluacion_finalizada_que_pasa_avisa_a_instructor_y_seleccionador(): void

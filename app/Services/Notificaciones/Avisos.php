@@ -130,7 +130,8 @@ final class Avisos
             TipoNotificacion::CorreccionRespondida,
             'Corrección enviada',
             "{$postulacion->user->name} envió la corrección de su postulación a {$conv}. Queda pendiente de revisión.",
-            null,
+            // Lleva a la revisión de esa postulación; la ven quienes reciben el aviso (instructor de la ficha y quien la pidió).
+            "/evaluacion/evaluar/{$postulacion->id}",
         );
     }
 
