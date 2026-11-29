@@ -11,6 +11,7 @@ use App\Models\Parametro;
 use App\Models\Postulacion;
 use App\Models\SeleccionCitacion;
 use App\Models\SeleccionConfiguracion;
+use App\Services\Citaciones\CitasDeCalificacion;
 use App\Services\Citaciones\PresentaCitaciones;
 use App\Services\Citaciones\ProgramadorCitaciones;
 use Carbon\Carbon;
@@ -20,14 +21,14 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Selección: citaciones (entrevista o prueba técnica) de un candidato. Consultar pide seleccion:ver; programar, reprogramar y cancelar,
- * seleccion:decidir, ambos con el alcance por ficha de siempre. Solo se ofrecen para las actividades activas de la convocatoria. No
- * condicionan las calificaciones ni la elegibilidad. La hora llega y se muestra en Colombia; se guarda en UTC.
+ * seleccion:decidir, ambos con el alcance por ficha de siempre. Solo se ofrecen para las actividades activas de la convocatoria y aún sin
+ * nota: una nota nueva exige la cita vigente y la deja «realizada». La hora llega y se muestra en Colombia; se guarda en UTC.
  */
 class CitacionSeleccionController extends Controller
 {
     use ResultadosDocumentales;
 
-    public function __construct(private ProgramadorCitaciones $programador) {}
+    public function __construct(private ProgramadorCitaciones $programador, private CitasDeCalificacion $citas) {}
 
     public function index(Request $request, int $convocatoria, int $postulacion): JsonResponse
     {
@@ -37,7 +38,9 @@ class CitacionSeleccionController extends Controller
         $configuracion = SeleccionConfiguracion::query()->where('convocatoria_id', $conv->id)->first();
         $actividades = collect(['entrevista', 'prueba_tecnica'])
             ->filter(fn (string $a) => $configuracion?->{$a.'_activa'})
-            ->map(fn (string $a) => ['id' => $a, 'etiqueta' => PresentaCitaciones::ETIQUETAS[$a]])->values()->all();
+            ->map(fn (string $a) => [
+                'id' => $a, 'etiqueta' => PresentaCitaciones::ETIQUETAS[$a], 'calificada' => $this->citas->yaCalificada($fila->id, $a),
+            ])->values()->all();
 
         $citas = SeleccionCitacion::query()->with(['creadora:id,name', 'eventos.usuario:id,name'])
             ->where('postulacion_id', $fila->id)->orderByDesc('id')->get();

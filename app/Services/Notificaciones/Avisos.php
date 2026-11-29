@@ -21,7 +21,7 @@ use Illuminate\Support\Collection;
  * | Postulación enviada          | sí        | sí                     | sí        | sí                      | no            |
  * | Postulación retirada         | no        | sí                     | sí        | sí                      | no            |
  * | Corrección solicitada        | sí        | sí                     | no        | no                      | no            |
- * | Corrección respondida        | no        | sí                     | solo quien la pidió | no            | no            |
+ * | Corrección enviada           | no        | sí                     | solo quien la pidió | no            | no            |
  * | Evaluación finalizada        | sí        | sí                     | no        | no                      | no            |
  * | Pasa a selección             | no        | no                     | no        | no                      | sí (si pasa)  |
  * | Convocatoria publicada       | sí (toda la ficha) | no            | no        | no                      | no            |
@@ -112,7 +112,7 @@ final class Avisos
     }
 
     /**
-     * El aspirante respondió la corrección. Avisa al instructor de la ficha y al evaluador que la pidió (si es distinto).
+     * El aspirante envió la corrección (queda pendiente de revisión). Avisa al instructor de la ficha y al evaluador que la pidió (si es distinto).
      */
     public function correccionRespondida(Postulacion $postulacion, CorreccionPostulacion $ronda): void
     {
@@ -128,8 +128,8 @@ final class Avisos
         $this->aVarios(
             $destinatarios->unique('id')->reject(fn (User $u) => $u->id === $postulacion->user_id),
             TipoNotificacion::CorreccionRespondida,
-            'Corrección respondida',
-            "{$postulacion->user->name} respondió la corrección de su postulación a {$conv}.",
+            'Corrección enviada',
+            "{$postulacion->user->name} envió la corrección de su postulación a {$conv}. Queda pendiente de revisión.",
             null,
         );
     }

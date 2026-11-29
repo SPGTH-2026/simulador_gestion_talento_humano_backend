@@ -13,6 +13,7 @@ use App\Models\Postulacion;
 use App\Models\SeleccionCalificacion;
 use App\Models\SeleccionCalificacionCorreccion;
 use App\Models\SeleccionConfiguracion;
+use App\Services\Citaciones\CitasDeCalificacion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,8 @@ use Illuminate\Validation\ValidationException;
  * con la fila de la convocatoria bloqueada, la misma que usa el PUT de la
  * configuración): convocatoria en_proceso, postulación postulada, actividad
  * activa en una configuración guardada y candidato habilitado documentalmente.
+ * Una nota NUEVA exige además la cita vigente de esa actividad y la cierra como
+ * realizada en la misma transacción (ver CitasDeCalificacion).
  *
  * Las notas son enteros de centésimas en el cálculo (precisión fija, sin
  * flotantes). El resultado adicional es el promedio ponderado de las
@@ -36,6 +39,8 @@ class CalificacionSeleccionController extends Controller
 {
     use ResultadoAdicional;
     use ResultadosDocumentales;
+
+    public function __construct(private CitasDeCalificacion $citas) {}
 
     public function show(Request $request, int $convocatoria, int $postulacion): JsonResponse
     {
@@ -116,7 +121,8 @@ class CalificacionSeleccionController extends Controller
                 ->first();
 
             if ($existente === null) {
-                SeleccionCalificacion::create([
+                $cita = $this->citas->exigirVigente($fila->id, $actividad);
+                $nota = SeleccionCalificacion::create([
                     'convocatoria_id' => $conv->id,
                     'postulacion_id' => $fila->id,
                     'actividad' => $actividad,
@@ -125,6 +131,7 @@ class CalificacionSeleccionController extends Controller
                     'observacion' => $observacion,
                     'registrado_por' => $actor->id,
                 ]);
+                $this->citas->marcarRealizada($cita, $actor, $nota);
                 $creada = true;
 
                 return;
@@ -200,6 +207,7 @@ class CalificacionSeleccionController extends Controller
         [$estadoDocumental] = $this->estadoDocumentalDe($postulacion->id);
         $enProceso = (int) $convocatoria->estado_id === (int) Parametro::porTemaYCodigo('estado_convocatoria', ConvocatoriaEstado::EnProceso->value)->id;
 
+        $citas = $this->citas->vigentesPorActividad($postulacion->id);
         $actividades = [];
         $requeridas = [];
         $pendientes = [];
@@ -226,6 +234,9 @@ class CalificacionSeleccionController extends Controller
                 'activa' => $activa,
                 'peso' => $peso,
                 'estado' => $estado,
+                // Primero se cita: sin cita vigente no se puede registrar una nota nueva (corregir una existente sí).
+                'cita_vigente' => $citas[$actividad],
+                'requiere_cita' => $nota === null && $citas[$actividad] === null,
                 'calificacion' => $nota === null ? null : [
                     'nota' => (string) $nota->nota,
                     'fecha_realizacion' => $nota->fecha_realizacion->toDateString(),
@@ -233,17 +244,7 @@ class CalificacionSeleccionController extends Controller
                     'registrada_por' => $nota->registrador?->name,
                     'registrada_en' => $nota->created_at?->toIso8601String(),
                     'actualizada_en' => $nota->updated_at?->toIso8601String(),
-                    'correcciones' => $nota->correcciones->map(fn (SeleccionCalificacionCorreccion $c) => [
-                        'nota_anterior' => (string) $c->nota_anterior,
-                        'nota_nueva' => (string) $c->nota_nueva,
-                        'fecha_anterior' => $c->fecha_anterior->toDateString(),
-                        'fecha_nueva' => $c->fecha_nueva->toDateString(),
-                        'observacion_anterior' => $c->observacion_anterior,
-                        'observacion_nueva' => $c->observacion_nueva,
-                        'motivo' => $c->motivo,
-                        'corregida_por' => $c->corrector?->name,
-                        'corregida_en' => $c->created_at?->toIso8601String(),
-                    ])->values(),
+                    'correcciones' => $nota->correcciones->map->presentar()->values(),
                 ],
             ];
         }

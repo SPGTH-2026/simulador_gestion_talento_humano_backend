@@ -8,6 +8,8 @@ use App\Models\Evaluacion;
 use App\Models\Ficha;
 use App\Models\Parametro;
 use App\Models\Postulacion;
+use App\Models\SeleccionCalificacion;
+use App\Models\SeleccionCitacion;
 use App\Models\SeleccionConfiguracion;
 use App\Models\User;
 use Database\Seeders\ParametroSeeder;
@@ -110,10 +112,32 @@ trait SeleccionCalificacionAyudas
         return "/api/seleccion/convocatorias/{$convocatoria->id}/candidatos/{$postulacion->id}/calificaciones".($actividad ? "/{$actividad}" : '');
     }
 
-    private function calificar(User $actor, Convocatoria $convocatoria, Postulacion $postulacion, string $actividad, array $cuerpo)
+    /**
+     * PUT de la nota. Primero se cita: salvo `$conCita = false`, si la actividad aún no tiene nota ni cita vigente se crea antes una cita
+     * programada directamente en la base (las pruebas de notas no tratan de citas; las de la regla usan `$conCita = false`).
+     */
+    private function calificar(User $actor, Convocatoria $convocatoria, Postulacion $postulacion, string $actividad, array $cuerpo, bool $conCita = true)
     {
+        if ($conCita) {
+            $this->citaProgramada($postulacion, $actividad);
+        }
+
         return $this->actingAs($actor)->putJson($this->url($convocatoria, $postulacion, $actividad), $cuerpo + [
             'fecha_realizacion' => now('America/Bogota')->toDateString(),
+        ]);
+    }
+
+    /** Una cita vigente de la actividad (si no hay ya nota ni cita vigente). */
+    private function citaProgramada(Postulacion $postulacion, string $actividad): ?SeleccionCitacion
+    {
+        $hay = fn (string $modelo) => $modelo::query()->where('postulacion_id', $postulacion->id)->where('actividad', $actividad)->exists();
+        if ($hay(SeleccionCalificacion::class) || SeleccionCitacion::query()->where('postulacion_id', $postulacion->id)->where('actividad', $actividad)->where('vigente', true)->exists()) {
+            return null;
+        }
+
+        return SeleccionCitacion::create([
+            'convocatoria_id' => $postulacion->convocatoria_id, 'postulacion_id' => $postulacion->id, 'actividad' => $actividad,
+            'fecha_hora' => now()->addDays(3), 'lugar_o_enlace' => 'Sala de pruebas', 'estado' => SeleccionCitacion::PROGRAMADA, 'vigente' => true,
         ]);
     }
 
