@@ -35,3 +35,11 @@ Estas citas siguen mostrándose como próximas para el aspirante hasta que se de
 ## Publicación
 
 No hay migraciones nuevas. Se publica backend y frontend juntos: con el backend nuevo y el frontend anterior, el formulario de nota seguiría visible sin cita y el servidor respondería con el mensaje de la regla.
+
+## Documentos académicos (RF/CU)
+
+Revisados el 29-nov-2026: `SPGTH - Casos de uso modulo seleccion.docx` llega hasta CU-SEL-017 y ni ese documento ni el SRS ni el catálogo RF/RNF mencionan citaciones. No se editó ningún Word ni se asignó un identificador. Para decidir con el equipo:
+
+- **Casos de uso por añadir** (identificadores por asignar, sin chocar con CU-SEL-018 a 023 pendientes): programar, reprogramar y cancelar una cita; registrar la nota con cita previa (la cita queda «realizada»); consultar las citas propias como aspirante.
+- **Reglas para el SRS:** primero citar y después calificar, por candidato y actividad; una nota nueva exige la cita vigente de esa actividad; corregir una nota no exige cita; una actividad calificada no admite citas nuevas; la hora se escribe y se muestra en Colombia y se guarda en UTC; cerrar la cita no genera aviso.
+- **Pendiente de decisión (no implementado):** qué hacer con las notas históricas que conservan una cita «programada» (ver arriba).
