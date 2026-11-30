@@ -32,7 +32,8 @@ class NotificacionesDisparadoresTest extends TestCase
 
         $aviso = Notificacion::query()->where('user_id', $aspirante->id)->sole();
         $this->assertSame('correccion_solicitada', $aviso->tipo->value);
-        $this->assertSame('/mis-postulaciones', $aviso->url);
+        $this->assertStringStartsWith('/postulaciones/', $aviso->url);
+        $this->assertStringEndsWith('/documentos?correccion=1', $aviso->url);
         $this->assertNull($aviso->leida_at);
     }
 
