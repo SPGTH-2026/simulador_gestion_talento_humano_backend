@@ -13,6 +13,7 @@ use App\Models\Postulacion;
 use App\Models\SeleccionDecision;
 use App\Models\SeleccionDecisionEvento;
 use App\Models\SeleccionFinalistaLista;
+use App\Services\Seleccion\PublicadorResultados;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -126,6 +127,7 @@ class DecisionSeleccionController extends Controller
                 'total' => $total,
                 'estado_convocatoria' => $convocatoria->estado()->value('codigo'),
                 'cupos' => $this->cupos($convocatoria),
+                'resultados_publicados_en' => $convocatoria->resultados_publicados_at?->toIso8601String(),
                 'pendientes' => $filas->where('estado', 'pendiente')->count(),
                 'lista' => $lista === null ? null : [
                     'version' => $lista->version,
@@ -221,6 +223,9 @@ class DecisionSeleccionController extends Controller
                 'lista_version' => $versionSustento,
                 'actor_id' => $actor->id,
             ]);
+
+            // Con los resultados ya publicados, el cambio de resultado de esta postulación se actualiza y se avisa (una vez, y solo si cambió).
+            app(PublicadorResultados::class)->alDecidir($fila, $postulacion, $resultado, $actor);
 
             return $existente;
         });

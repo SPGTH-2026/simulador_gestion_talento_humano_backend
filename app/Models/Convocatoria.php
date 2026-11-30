@@ -33,6 +33,7 @@ class Convocatoria extends Model
             'fecha_apertura' => 'date',
             'fecha_cierre' => 'date',
             'fecha_evaluacion' => 'date',
+            'resultados_publicados_at' => 'datetime',
         ];
     }
 
@@ -67,6 +68,11 @@ class Convocatoria extends Model
     }
 
     /** Estado como parámetro: siempre apunta a un valor del tema estado_convocatoria. */
+    public function publicador(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resultados_publicados_por');
+    }
+
     public function estado(): BelongsTo
     {
         return $this->belongsTo(Parametro::class, 'estado_id');

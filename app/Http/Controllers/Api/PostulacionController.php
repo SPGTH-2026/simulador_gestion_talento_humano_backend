@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Concerns\IdentificadorConvocatoria;
 use App\Http\Controllers\Controller;
 use App\Models\Convocatoria;
 use App\Models\Postulacion;
+use App\Models\SeleccionResultadoPublico;
 use App\Services\DocumentosDePostulacion;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -69,10 +70,20 @@ class PostulacionController extends Controller
         // aspirante no necesita una petición de documentos por cada borrador.
         $completos = app(DocumentosDePostulacion::class)->completosPara($listado->getCollection());
 
+        // Resultado final de Selección ya publicado de cada postulación de la página (una consulta). Sin publicar no hay nada que mostrar.
+        $resultados = SeleccionResultadoPublico::query()
+            ->whereIn('postulacion_id', $listado->getCollection()->pluck('id'))
+            ->get(['postulacion_id', 'resultado', 'publicado_at'])
+            ->keyBy('postulacion_id');
+
         return response()->json([
             'data' => $listado->getCollection()
                 ->map(fn (Postulacion $p) => $this->presentar($p, $request->user()) + [
                     'completo' => $completos[$p->id] ?? false,
+                    'resultado_seleccion' => ($r = $resultados->get($p->id)) === null ? null : [
+                        'resultado' => $r->resultado,
+                        'publicado_at' => $r->publicado_at->toIso8601String(),
+                    ],
                 ])
                 ->values(),
             'meta' => [

@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\PerfilAspiranteController;
 use App\Http\Controllers\Api\PortafolioController;
 use App\Http\Controllers\Api\PostulacionController;
 use App\Http\Controllers\Api\PostulacionEstadoController;
+use App\Http\Controllers\Api\ResultadoSeleccionPropioController;
 use App\Http\Controllers\Api\PostulacionDatosPersonalesController;
 use App\Http\Controllers\Api\PostulacionDocumentoController;
 use App\Http\Controllers\Api\PostulacionSkillController;
@@ -136,6 +137,12 @@ Route::middleware(['auth:sanctum', 'verified', 'ficha'])->group(function () {
 
     // Descartar una postulación retirada cuya convocatoria ya cerró: deja de aparecer en la lista de la persona.
     Route::post('postulaciones/{postulacion}/descartar', [PostulacionEstadoController::class, 'descartar'])
+        ->whereNumber('postulacion')
+        ->missing(fn () => abort(404, 'Postulación no encontrada.'))
+        ->middleware('can:propio:postulaciones');
+
+    // Resultado final de Selección de una postulación PROPIA (404 si es ajena). No reutiliza los endpoints internos de personal.
+    Route::get('postulaciones/{postulacion}/resultado-seleccion', [ResultadoSeleccionPropioController::class, 'show'])
         ->whereNumber('postulacion')
         ->missing(fn () => abort(404, 'Postulación no encontrada.'))
         ->middleware('can:propio:postulaciones');

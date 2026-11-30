@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\ComparacionSeleccionController;
 use App\Http\Controllers\Api\ConfiguracionSeleccionController;
 use App\Http\Controllers\Api\DecisionSeleccionController;
 use App\Http\Controllers\Api\FinalistasSeleccionController;
+use App\Http\Controllers\Api\PublicacionResultadosController;
 use App\Http\Controllers\Api\RankingSeleccionController;
 use App\Http\Controllers\Api\ReferenciaDocumentalController;
 use App\Http\Controllers\Api\SeleccionController;
@@ -85,3 +86,11 @@ Route::get('seleccion/convocatorias/{convocatoria}/comparacion', [ComparacionSel
 
 // Citaciones de Selección y las citas del aspirante.
 require __DIR__.'/citaciones.php';
+
+// Publicación explícita de resultados: resumen y publicación. Pide seleccion:decidir (quien decide, publica) y alcance por ficha.
+Route::get('seleccion/convocatorias/{convocatoria}/resultados', [PublicacionResultadosController::class, 'show'])
+    ->whereNumber('convocatoria')
+    ->middleware('can:seleccion:decidir');
+Route::post('seleccion/convocatorias/{convocatoria}/resultados/publicar', [PublicacionResultadosController::class, 'store'])
+    ->whereNumber('convocatoria')
+    ->middleware('can:seleccion:decidir');
