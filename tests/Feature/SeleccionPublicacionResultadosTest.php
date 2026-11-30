@@ -132,6 +132,8 @@ class SeleccionPublicacionResultadosTest extends TestCase
         $bloqueo = collect($r->json('bloqueos'))->firstWhere('codigo', 'evaluacion_pendiente');
         $this->assertSame(1, $bloqueo['cantidad']);
         $this->assertSame($sinEvaluar->id, $bloqueo['afectados'][0]['id']);
+        // Distingue el motivo (aquí, evaluación sin finalizar) con el mismo código del Ranking.
+        $this->assertSame('habilitacion_pendiente', $bloqueo['afectados'][0]['motivo']);
 
         $sinEvaluar->delete();
         CorreccionPostulacion::create([

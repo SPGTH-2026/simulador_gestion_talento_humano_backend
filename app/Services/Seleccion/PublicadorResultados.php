@@ -86,7 +86,7 @@ class PublicadorResultados
         }
         $evaluacionPendiente = $participantes->filter(fn (Postulacion $p) => in_array($candidatos[$p->id]['estado_documental'] ?? 'pendiente', ['pendiente', 'requiere_revision'], true));
         if ($evaluacionPendiente->isNotEmpty()) {
-            $bloqueos[] = $this->bloqueo('evaluacion_pendiente', 'Hay participantes con la evaluación documental pendiente o por revisar.', $evaluacionPendiente->map(fn (Postulacion $p) => ['id' => $p->id, 'nombre' => $p->user->name]));
+            $bloqueos[] = $this->bloqueo('evaluacion_pendiente', 'Hay participantes con la evaluación documental pendiente o por revisar.', $evaluacionPendiente->map(fn (Postulacion $p) => ['id' => $p->id, 'nombre' => $p->user->name, 'motivo' => $this->motivoDocumental($candidatos[$p->id] ?? [])]));
         }
         $conCorreccion = $participantes->filter(fn (Postulacion $p) => $this->rondas->rondaVigente($p) !== null);
         if ($conCorreccion->isNotEmpty()) {
@@ -220,6 +220,23 @@ class PublicadorResultados
     }
 
     /** @param  Collection<int, array{id: int, nombre: ?string}>  $afectados */
+    /**
+     * Por qué la evaluación documental de un participante no está lista, con el mismo código que usa el Ranking: habilitacion_pendiente
+     * (sin finalizar), referencia_requerida (sin designar), referencia_invalidada (hay que designarla de nuevo) o revision_documental.
+     * Si el Ranking no lo distingue devuelve null y quien lo muestra usa el mensaje genérico.
+     */
+    private function motivoDocumental(array $candidato): ?string
+    {
+        $codigos = ['habilitacion_pendiente', 'referencia_requerida', 'referencia_invalidada', 'revision_documental'];
+        foreach ($candidato['bloqueos'] ?? [] as $b) {
+            if (in_array($b['codigo'] ?? null, $codigos, true)) {
+                return $b['codigo'];
+            }
+        }
+
+        return null;
+    }
+
     private function bloqueo(string $codigo, string $mensaje, Collection $afectados): array
     {
         return [
