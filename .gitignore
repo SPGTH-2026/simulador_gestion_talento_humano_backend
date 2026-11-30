@@ -32,3 +32,12 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Documentación y material de trabajo local: no va al repositorio
+/docs/
+/.claude
+.impeccable/
+*.docx
+*.xlsx
+*.pptx
+*.zip
