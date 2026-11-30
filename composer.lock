@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6e3e38ead161b55cb20236ae6493530c",
+    "content-hash": "1912f5a9cbbb31d25a95b868e20a4970",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -290,6 +290,68 @@
                 }
             ],
             "time": "2026-09-06T14:11:38+00:00"
+        },
+        {
+            "name": "colombia-kit/colombia-kit",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/Mazagonzalez/colombia-kit-php.git",
+                "reference": "e0b1678d94949efc03439b1191e81d262d766d76"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/Mazagonzalez/colombia-kit-php/zipball/e0b1678d94949efc03439b1191e81d262d766d76",
+                "reference": "e0b1678d94949efc03439b1191e81d262d766d76",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "laravel/pint": "^1.0",
+                "orchestra/testbench": "^9.0 || ^10.0 || ^11.0",
+                "pestphp/pest": "^3.0 || ^4.0 || ^5.0",
+                "phpstan/phpstan": "^2.0"
+            },
+            "suggest": {
+                "laravel/framework": "Para usar las reglas de validación y los mensajes en español (Laravel 11 o superior)."
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "ColombiaKit\\Laravel\\ColombiaKitServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "ColombiaKit\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "(MIT and CC-BY-SA-4.0)"
+            ],
+            "description": "Utilidades para datos colombianos en PHP: NIT con dígito de verificación, departamentos y municipios DIVIPOLA del DANE y parser de direcciones. Sin dependencias.",
+            "homepage": "https://github.com/Mazagonzalez/colombia-kit/tree/main/php#readme",
+            "keywords": [
+                "Municipios",
+                "colombia",
+                "dane",
+                "departamentos",
+                "dian",
+                "digito-de-verificacion",
+                "direcciones",
+                "divipola",
+                "nit"
+            ],
+            "support": {
+                "issues": "https://github.com/Mazagonzalez/colombia-kit/issues",
+                "source": "https://github.com/Mazagonzalez/colombia-kit"
+            },
+            "time": "2026-11-02T08:37:12+00:00"
         },
         {
             "name": "dflydev/dot-access-data",
