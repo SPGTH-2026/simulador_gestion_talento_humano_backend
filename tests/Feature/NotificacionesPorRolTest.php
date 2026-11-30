@@ -118,6 +118,11 @@ class NotificacionesPorRolTest extends TestCase
         ])->assertOk();
 
         $this->assertSame($this->ids([$p['aspirante'], $p['instructor']]), $this->recibidos('correccion_solicitada'));
+
+        // El aviso del aspirante abre la corrección de ESA postulación; el del personal no lleva destino.
+        $aviso = \App\Models\Notificacion::where('tipo', 'correccion_solicitada')->where('user_id', $p['aspirante']->id)->sole();
+        $this->assertSame("/postulaciones/{$postulacion->id}/documentos?correccion=1", $aviso->url);
+        $this->assertNull(\App\Models\Notificacion::where('tipo', 'correccion_solicitada')->where('user_id', $p['instructor']->id)->value('url'));
     }
 
     public function test_correccion_respondida_avisa_al_instructor_y_al_evaluador_que_la_pidio(): void

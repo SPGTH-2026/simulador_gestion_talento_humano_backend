@@ -97,7 +97,8 @@ final class Avisos
             TipoNotificacion::CorreccionSolicitada,
             'Debes corregir documentos',
             "El evaluador revisó tu postulación a {$conv} y te pidió corregir {$documentos} {$plural}. Tienes 48 horas para responder.",
-            '/mis-postulaciones',
+            // Abre la corrección de ESTA postulación (con su estado actual: vigente, enviada o vencida); no se deduce del texto.
+            "/postulaciones/{$postulacion->id}/documentos?correccion=1",
         );
 
         $this->alPersonal(
