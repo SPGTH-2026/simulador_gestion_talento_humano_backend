@@ -147,7 +147,7 @@ class SeleccionPublicacionResultadosTest extends TestCase
     {
         [$seleccionador, $convocatoria, $a, $b, $c] = $this->listoParaPublicar();
         $this->actingAs($seleccionador)->getJson($this->resultados($convocatoria))->assertOk()
-            ->assertJsonPath('data.resumen', ['participantes' => 3, 'seleccionados' => 1, 'finalistas_no_seleccionados' => 1, 'no_finalistas' => 1, 'cupos' => ['vacantes_totales' => 2, 'cupos_ocupados' => 1, 'cupos_disponibles' => 1]])
+            ->assertJsonPath('data.resumen', ['participantes' => 3, 'seleccionados' => 1, 'finalistas_no_seleccionados' => 1, 'no_finalistas' => 1, 'cupos' => ['vacantes_totales' => 2, 'cupos_ocupados' => 1, 'cupos_disponibles' => 1], 'por_cupos' => 0])
             ->assertJsonPath('data.puede_publicar', true);
 
         $this->publicar($seleccionador, $convocatoria)->assertCreated()->assertJsonPath('data.publicados', 3);

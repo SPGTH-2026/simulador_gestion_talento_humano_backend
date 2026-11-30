@@ -183,6 +183,12 @@ class SeleccionCandidatosTest extends TestCase
             collect($p1->json('data'))->pluck('id')->all(),
             collect($p2->json('data'))->pluck('id')->all(),
         ));
+
+        // Las cifras de listos son de TODA la convocatoria (no de la página) y suman el total; sin evaluar, ninguno está listo.
+        $this->assertSame(0, $p1->json('meta.listos'));
+        $this->assertSame(23, $p1->json('meta.no_listos'));
+        $this->assertSame(2, $p2->json('meta.last_page'));
+        $this->assertCount(3, $p2->json('data'));
     }
 
 }

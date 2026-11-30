@@ -23,7 +23,7 @@ class PublicacionResultadosController extends Controller
     {
         $convocatoria = $this->convocatoriaEnAlcance($request->user(), $convocatoria);
         $analisis = $this->publicador->analizar($convocatoria);
-        unset($analisis['resultados']);
+        unset($analisis['resultados'], $analisis['por_cupos_ids'], $analisis['lista_version']);
 
         return response()->json(['data' => $analisis]);
     }
@@ -31,7 +31,7 @@ class PublicacionResultadosController extends Controller
     public function store(Request $request, int $convocatoria): JsonResponse
     {
         $convocatoria = $this->convocatoriaEnAlcance($request->user(), $convocatoria);
-        $resultado = $this->publicador->publicar($convocatoria, $request->user());
+        $resultado = $this->publicador->publicar($convocatoria, $request->user(), $request->boolean('confirmar_pendientes'));
 
         return response()->json(['data' => $resultado], $resultado['ya_publicada'] ? 200 : 201);
     }

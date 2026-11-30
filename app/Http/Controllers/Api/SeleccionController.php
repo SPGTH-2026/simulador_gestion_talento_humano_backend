@@ -13,6 +13,7 @@ use App\Models\Convocatoria;
 use App\Models\Evaluacion;
 use App\Models\Parametro;
 use App\Models\Postulacion;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Request;
@@ -197,23 +198,24 @@ class SeleccionController extends Controller
 
         $postulada = Parametro::porTemaYCodigo('estado_postulacion', PostulacionEstado::Postulada->value);
 
-        $pagina = Postulacion::query()
+        $todas = Postulacion::query()
             ->select('id', 'user_id')
             ->with('user:id,name')
             ->where('convocatoria_id', $convocatoria->id)
             ->where('estado_id', $postulada->id)
             ->whereHas('user', fn ($u) => $u->where('active', true))
             ->orderBy('id')
-            ->paginate(self::POR_PAGINA);
+            ->get();
 
-        // La MISMA regla del Ranking (evaluarCandidatos), solo sobre la página y en un número fijo de consultas. Solo
-        // Instructor y Superadministrador, los únicos con acceso al detalle de la referencia, ven si falta designarla o si
-        // quedó invalidada; el resto recibe la explicación general. listo y bloqueos son aditivos: lo anterior no cambia.
-        $evaluados = $this->evaluarCandidatos(
-            $convocatoria,
-            $pagina->getCollection(),
-            $this->veDetalleDeReferencia($request->user()),
-        )['candidatos']->keyBy('id');
+        // La MISMA regla del Ranking (evaluarCandidatos), en un número fijo de consultas sea cual sea la cantidad. Se evalúa a TODOS
+        // (no solo la página) para dar en la misma respuesta cuántos están listos y cuántos no: así Preselección no pide el Ranking
+        // aparte. Solo Instructor y Superadministrador, los únicos con acceso al detalle de la referencia, ven si falta designarla
+        // o si quedó invalidada; el resto recibe la explicación general. listo y bloqueos son aditivos: lo anterior no cambia.
+        $evaluados = $this->evaluarCandidatos($convocatoria, $todas, $this->veDetalleDeReferencia($request->user()))['candidatos']->keyBy('id');
+
+        $numero = max(1, (int) $request->query('page', 1));
+        $pagina = new LengthAwarePaginator($todas->forPage($numero, self::POR_PAGINA)->values(), $todas->count(), self::POR_PAGINA, $numero);
+        $listos = $evaluados->where('listo', true)->count();
 
         return response()->json([
             'data' => $pagina->getCollection()->map(function (Postulacion $p) use ($evaluados) {
@@ -228,7 +230,7 @@ class SeleccionController extends Controller
                     'bloqueos' => $c['bloqueos'],
                 ];
             })->values(),
-            'meta' => $this->meta($pagina),
+            'meta' => $this->meta($pagina) + ['listos' => $listos, 'no_listos' => $evaluados->count() - $listos],
         ]);
     }
 

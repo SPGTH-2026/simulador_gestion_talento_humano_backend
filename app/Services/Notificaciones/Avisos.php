@@ -214,7 +214,8 @@ final class Avisos
                     $postulado
                         ? "Se cerró la recepción de «{$nombre}». Tu postulación pasa a evaluación."
                         : "Se cerró la recepción de «{$nombre}». Ya no se reciben postulaciones.",
-                    $postulado ? '/mis-postulaciones' : '/convocatorias',
+                    // Sin postulación no hay nada que abrir: la convocatoria ya no recibe postulaciones y el listado no es su destino.
+                    $postulado ? '/mis-postulaciones' : null,
                 );
             }
 

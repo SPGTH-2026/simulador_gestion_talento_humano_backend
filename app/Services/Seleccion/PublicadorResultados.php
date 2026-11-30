@@ -12,6 +12,7 @@ use App\Models\Convocatoria;
 use App\Models\Parametro;
 use App\Models\Postulacion;
 use App\Models\SeleccionDecision;
+use App\Models\SeleccionDecisionEvento;
 use App\Models\SeleccionResultadoPublico;
 use App\Models\User;
 use App\Services\Notificaciones\AvisosResultados;
@@ -39,6 +40,9 @@ class PublicadorResultados
 
     /** Cuántos nombres se muestran por cada bloqueo (el resto se cuenta). */
     private const EJEMPLOS = 8;
+
+    /** Motivo interno de los finalistas que quedan sin cupo al publicar. */
+    public const MOTIVO_SIN_CUPO = 'No alcanzó cupo disponible al publicar los resultados.';
 
     public function __construct(private readonly AvisosResultados $avisos, private readonly RondasCorreccion $rondas) {}
 
@@ -70,6 +74,13 @@ class PublicadorResultados
             $bloqueos[] = $this->bloqueo('lista_requiere_revision', 'La lista de finalistas requiere revisión: cambió una nota o la habilitación de algún finalista.', collect($revisar)->pluck('postulacion_id')->map(fn ($id) => ['id' => $id, 'nombre' => $nombres[$id] ?? null]));
         }
         $sinDecision = $finalistas->reject(fn ($id) => $decisiones->has($id))->values();
+        // Con los cupos agotados, un finalista sin decisión ya no puede ser seleccionado: no bloquea. Al publicar (con confirmación) queda
+        // «No seleccionado» con un motivo predeterminado. Con cupos disponibles sí hay que decidirlo a mano, porque puede cambiar el resultado.
+        $cupos = $this->cupos($convocatoria);
+        $porCupos = $cupos['cupos_disponibles'] === 0 ? $sinDecision : collect();
+        if ($porCupos->isNotEmpty()) {
+            $sinDecision = collect();
+        }
         if ($sinDecision->isNotEmpty()) {
             $bloqueos[] = $this->bloqueo('decisiones_pendientes', 'Hay finalistas sin decisión registrada.', $sinDecision->map(fn ($id) => ['id' => $id, 'nombre' => $lista->miembros->firstWhere('postulacion_id', $id)?->postulacion?->user?->name]));
         }
@@ -85,6 +96,7 @@ class PublicadorResultados
         $resultados = $participantes->mapWithKeys(fn (Postulacion $p) => [$p->id => $decisiones[$p->id] ?? 'no_seleccionado']);
         $sel = $resultados->filter(fn ($r) => $r === 'seleccionado')->count();
         $finalistasNo = $participantes->filter(fn (Postulacion $p) => $finalistas->contains($p->id) && $resultados[$p->id] === 'no_seleccionado')->count();
+        $versionLista = $lista?->version;
 
         return [
             'estado_convocatoria' => $estado,
@@ -97,20 +109,28 @@ class PublicadorResultados
                 'seleccionados' => $sel,
                 'finalistas_no_seleccionados' => $finalistasNo,
                 'no_finalistas' => $participantes->count() - $sel - $finalistasNo,
-                'cupos' => $this->cupos($convocatoria),
+                'cupos' => $cupos,
+                'por_cupos' => $porCupos->count(),
             ],
+            'requiere_confirmacion' => $porCupos->isNotEmpty(),
+            'motivo_por_cupos' => self::MOTIVO_SIN_CUPO,
             'bloqueos' => $bloqueos,
             'limitaciones' => $estado === ConvocatoriaEstado::Cerrada->value
                 ? ['La convocatoria está cerrada: después de publicar ya no se podrán rectificar decisiones.']
                 : ['Con la convocatoria en proceso se pueden rectificar decisiones; cada cambio de resultado se avisa al aspirante. Al cerrarla ya no se podrá rectificar.'],
             'resultados' => $resultados->all(),
+            'por_cupos_ids' => $porCupos->all(),
+            'lista_version' => $versionLista,
         ];
     }
 
-    /** Publica. @return array{ya_publicada: bool, publicados: int} */
-    public function publicar(Convocatoria $convocatoria, User $actor): array
+    /**
+     * Publica. Con cupos agotados y finalistas sin decisión, exige `$confirmado` y los deja «No seleccionado» (decisión interna con su
+     * historial y el motivo predeterminado). @return array{ya_publicada: bool, publicados: int}
+     */
+    public function publicar(Convocatoria $convocatoria, User $actor, bool $confirmado = false): array
     {
-        return DB::transaction(function () use ($convocatoria, $actor) {
+        return DB::transaction(function () use ($convocatoria, $actor, $confirmado) {
             $fila = Convocatoria::query()->whereKey($convocatoria->id)->lockForUpdate()->firstOrFail();
             if ($fila->resultados_publicados_at !== null) {
                 return ['ya_publicada' => true, 'publicados' => 0];
@@ -119,6 +139,20 @@ class PublicadorResultados
             $analisis = $this->analizar($fila);
             if ($analisis['bloqueos'] !== []) {
                 $this->conflicto('publicacion_bloqueada', 'No se pueden publicar los resultados todavía.', ['bloqueos' => $analisis['bloqueos']]);
+            }
+
+            if ($analisis['requiere_confirmacion'] && ! $confirmado) {
+                $this->conflicto('confirmacion_requerida', 'Confirma que los finalistas sin decisión quedarán como «No seleccionado» por falta de cupo.', ['por_cupos' => $analisis['resumen']['por_cupos']]);
+            }
+            foreach ($analisis['por_cupos_ids'] as $postulacionId) {
+                $decision = SeleccionDecision::create([
+                    'convocatoria_id' => $fila->id, 'postulacion_id' => $postulacionId, 'resultado' => 'no_seleccionado',
+                    'motivo' => self::MOTIVO_SIN_CUPO, 'lista_version' => $analisis['lista_version'], 'decidido_por' => $actor->id,
+                ]);
+                SeleccionDecisionEvento::create([
+                    'decision_id' => $decision->id, 'resultado_anterior' => null, 'resultado_nuevo' => 'no_seleccionado',
+                    'motivo' => self::MOTIVO_SIN_CUPO, 'lista_version' => $analisis['lista_version'], 'actor_id' => $actor->id,
+                ]);
             }
 
             $ahora = now();
