@@ -49,6 +49,18 @@ class RondasCorreccion
         return Postulacion::query()->whereKey($postulacion->id)->lockForUpdate()->firstOrFail();
     }
 
+    /**
+     * La evaluación se finalizó: la ronda vigente (sin responder y con plazo) termina ahora. Pasa a «vencida» con la hora de la
+     * finalización como fin de plazo; no se marca «respondida» porque el aspirante no la envió.
+     */
+    public function cerrarAlFinalizar(Postulacion $postulacion): void
+    {
+        CorreccionPostulacion::query()
+            ->where('postulacion_id', $postulacion->id)
+            ->whereNull('respondida_at')->where('fecha_limite', '>', now())
+            ->update(['fecha_limite' => now()->subSecond(), 'abierta' => null, 'cerrada_at' => now()]);
+    }
+
     /** Cierra la marca «abierta» de las rondas cuyo plazo ya venció sin respuesta. */
     public function liberarVencidas(Postulacion $postulacion): void
     {

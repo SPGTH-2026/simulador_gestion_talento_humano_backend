@@ -256,6 +256,12 @@ class EvaluacionController extends Controller
                 $evaluacion->refresh();
             }
 
+            // Finalizar cierra la ronda que siga abierta: la evaluación ya es el resultado y el aspirante no debe poder seguir
+            // reemplazando documentos ni ver «Ir a corregir» (el plazo termina en este momento).
+            if ($finalizaAhora) {
+                $rondas->cerrarAlFinalizar($postulacion);
+            }
+
             if ($finalizaAhora) {
                 app(Avisos::class)->evaluacionFinalizada($evaluacion, $postulacion, $actor, $pasaNuevo === true);
             }
