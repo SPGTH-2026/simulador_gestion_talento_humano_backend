@@ -56,6 +56,8 @@ class SeleccionController extends Controller
             'atencion' => ['nullable', 'boolean'],
             // Una sola convocatoria por id (enlaces directos fuera de la primera página): solo si es del alcance.
             'convocatoria' => ['nullable', 'integer'],
+            // Buscador por nombre (y por cargo y, a quien ve el código, por código), sin distinguir mayúsculas.
+            'q' => ['nullable', 'string', 'max:100'],
         ]);
 
         $actor = $request->user();
@@ -85,6 +87,8 @@ class SeleccionController extends Controller
             $consulta->where('estado_id', Parametro::porTemaYCodigo('estado_convocatoria', $datos['estado'])->id);
         }
 
+        $this->buscar($consulta, $datos['q'] ?? null, $veCodigo);
+
         $pagina = $consulta->paginate(self::POR_PAGINA);
         $conteos = $this->conteoCandidatos($pagina->getCollection()->pluck('id'));
 
@@ -105,6 +109,27 @@ class SeleccionController extends Controller
      * Las convocatorias con la configuración pendiente nunca tienen candidatos listos: se descartan en SQL y no entran
      * (limitación conocida: necesitan atención, pero para configurarse, no para el ranking).
      */
+    /**
+     * Filtra por texto antes de paginar. '!' como carácter de escape (válido en MySQL y Postgres) y LOWER en ambos lados: el LIKE de
+     * Postgres distingue mayúsculas y el de MySQL no.
+     */
+    private function buscar($consulta, ?string $q, bool $veCodigo): void
+    {
+        $termino = trim((string) $q);
+        if ($termino === '') {
+            return;
+        }
+
+        $patron = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $termino).'%';
+        $consulta->where(function ($sub) use ($patron, $veCodigo) {
+            $sub->whereRaw("LOWER(nombre) LIKE LOWER(?) ESCAPE '!'", [$patron])
+                ->orWhereRaw("LOWER(cargo) LIKE LOWER(?) ESCAPE '!'", [$patron]);
+            if ($veCodigo) {
+                $sub->orWhereRaw("LOWER(codigo) LIKE LOWER(?) ESCAPE '!'", [$patron]);
+            }
+        });
+    }
+
     private function convocatoriasConAtencion($consulta, bool $veCodigo): JsonResponse
     {
         // Cacheado 60 s por usuario y alcance: es el listado más costoso (un ranking por convocatoria) y no necesita tiempo
