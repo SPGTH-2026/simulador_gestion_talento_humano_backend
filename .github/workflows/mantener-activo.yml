@@ -1,0 +1,31 @@
+name: Mantener activo el backend
+
+# El plan gratuito del backend se duerme tras unos 15 minutos sin tráfico y tarda cerca de un minuto en despertar. Este workflow lo despierta
+# antes de que lo necesiten, SOLO en horario de uso: de 7:00 a 21:00 hora de Bogotá (UTC-5) = 12:00 a 02:00 UTC. Fuera de ese horario se deja
+# dormir para no gastar las 750 horas mensuales del plan gratuito (14 h al día son unas 434 al mes).
+# Para apagarlo sin tocar código: Actions > Mantener activo el backend > «Disable workflow».
+# Ojo: GitHub solo ejecuta los workflows programados de la RAMA PREDETERMINADA del repositorio.
+on:
+  schedule:
+    - cron: '*/10 12-23 * * *'
+    - cron: '*/10 0-1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mantener-activo
+  cancel-in-progress: false
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar a la ruta de salud
+        run: |
+          set -euo pipefail
+          # Una instancia dormida puede tardar cerca de un minuto en responder: se espera hasta 120 s y se reintenta una vez.
+          curl --fail --silent --show-error --max-time 120 --retry 1 --retry-delay 15 \
+            https://simulador-gestion-talento-humano-backend-12jf.onrender.com/up > /dev/null
