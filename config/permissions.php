@@ -31,8 +31,6 @@ return [
             'documentos:ver',
             'evaluacion:ver', 'evaluacion:evaluar', 'seleccion:ver', 'seleccion:decidir', 'reportes:ver',
             'propio:evaluaciones', 'propio:notificaciones',
-            // Solo lectura: ve el almacenamiento de su ficha, sin borrar (no tiene almacenamiento:gestionar).
-            'almacenamiento:ver',
         ],
         'evaluador' => [
             'dashboard:ver', 'documentos:ver', 'evaluacion:ver', 'evaluacion:evaluar', 'reportes:ver',

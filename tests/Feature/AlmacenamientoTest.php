@@ -70,24 +70,17 @@ class AlmacenamientoTest extends TestCase
         return [$postulacion, $obligatorio, $extra];
     }
 
-    public function test_el_aprendiz_general_ve_el_almacenamiento_de_su_ficha_pero_no_borra(): void
+    public function test_el_aprendiz_general_no_tiene_acceso_al_almacenamiento(): void
     {
         $miFicha = $this->ficha('2896411');
-        $ajena = $this->ficha('2896412');
         $general = $this->usuario(Role::Aprendiz, 'general', ['ficha_id' => $miFicha->id]);
-        $this->escenario($miFicha);
-        [, , $extraAjeno] = $this->escenario($ajena);
+        [, , $extra] = $this->escenario($miFicha);
 
-        $respuesta = $this->actingAs($general)->getJson('/api/almacenamiento/resumen')->assertOk();
-        $this->assertSame(['2896411'], collect($respuesta->json('data.fichas'))->pluck('codigo')->all());
-        $this->assertArrayNotHasKey('base', $respuesta->json('data'));
-
-        $this->actingAs($general)->getJson("/api/almacenamiento/fichas/{$miFicha->id}/documentos")->assertOk();
-        $this->actingAs($general)->getJson("/api/almacenamiento/fichas/{$ajena->id}/documentos")->assertNotFound();
-
-        $this->actingAs($general)->postJson('/api/almacenamiento/documentos/borrar', ['ids' => [$extraAjeno->id]])
-            ->assertForbidden();
-        $this->assertDatabaseHas('postulacion_documentos', ['id' => $extraAjeno->id]);
+        $this->assertNotContains('almacenamiento:ver', $general->permissions());
+        $this->actingAs($general)->getJson('/api/almacenamiento/resumen')->assertForbidden();
+        $this->actingAs($general)->getJson("/api/almacenamiento/fichas/{$miFicha->id}/documentos")->assertForbidden();
+        $this->actingAs($general)->postJson('/api/almacenamiento/documentos/borrar', ['ids' => [$extra->id]])->assertForbidden();
+        $this->assertDatabaseHas('postulacion_documentos', ['id' => $extra->id]);
     }
 
     public function test_aspirante_y_aprendiz_no_ven_almacenamiento(): void

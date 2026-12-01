@@ -22,8 +22,8 @@ use Illuminate\Validation\ValidationException;
  * Uso de almacenamiento y gestión de documentos por ficha. Lo ven y lo gestionan el super admin (todas las fichas) y el
  * instructor (solo sus fichas: las mismas que User::fichaIds()). Una ficha ajena responde 404, sin revelar que existe.
  *
- * Borrar sigue la misma regla que en el aspirante: los documentos OBLIGATORIOS no se borran (se reemplazan). Se borran los
- * adicionales y los opcionales, a través del servicio que ya aplica esa regla.
+ * Almacenamiento es la herramienta del administrador: borra cualquier documento, también los obligatorios. El aspirante, en
+ * cambio, solo reemplaza sus obligatorios y borra los opcionales y adicionales.
  */
 class AlmacenamientoController extends Controller
 {
@@ -160,8 +160,8 @@ class AlmacenamientoController extends Controller
     }
 
     /**
-     * Borra documentos por lote (hasta 100). Cada uno se valida por separado: los que no se pueden borrar (obligatorios) o
-     * no son de una ficha del actor vuelven en `omitidos` con su motivo, y el resto se borra igualmente.
+     * Borra documentos por lote (hasta 100). Cada uno se valida por separado: los que no son de una ficha del actor (o no se
+     * pudieron borrar) vuelven en `omitidos` con su motivo, y el resto se borra igualmente.
      */
     public function borrar(Request $request): JsonResponse
     {

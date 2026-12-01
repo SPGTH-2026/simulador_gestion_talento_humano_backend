@@ -179,13 +179,12 @@ class AlmacenamientoBusquedaTest extends TestCase
         $this->assertSame(2, $respuesta->json('data.total'));
     }
 
-    public function test_el_aprendiz_general_busca_pero_no_obtiene_ids_para_borrar(): void
+    public function test_el_aprendiz_general_no_puede_buscar_ni_obtener_ids_en_almacenamiento(): void
     {
         [$ficha] = $this->escenario();
         $general = $this->usuario(Role::Aprendiz, 'general', ['ficha_id' => $ficha->id]);
 
-        $this->actingAs($general)->getJson("/api/almacenamiento/fichas/{$ficha->id}/documentos?q=ana")->assertOk()
-            ->assertJsonPath('meta.total', 2);
+        $this->actingAs($general)->getJson("/api/almacenamiento/fichas/{$ficha->id}/documentos?q=ana")->assertForbidden();
         $this->actingAs($general)->getJson("/api/almacenamiento/fichas/{$ficha->id}/documentos/ids")->assertForbidden();
     }
 }
