@@ -142,13 +142,14 @@ class NotificacionesConvocatoriaYPendientesTest extends TestCase
 
         $p1 = $this->postulacion($e['convocatoria'], $this->aspirante($f));
         $this->postulacion($e['convocatoria'], $this->aspirante($f));
-        // El evaluador 1 ya finalizó a A1 y la aprobó: A1 queda pendiente de selección, no de evaluación para él.
+        // El evaluador 1 ya finalizó a A1 y la aprobó: A1 queda pendiente de selección, no de evaluación. La evaluación es una
+        // por aspirante, de todos: para el evaluador 2 también queda solo A2 por evaluar.
         $this->evaluar($p1, $evaluador1, pasa: true);
 
         $this->artisan('notificaciones:resumen-diario')->assertSuccessful();
 
         $this->assertStringContainsString('1 aspirante pendiente', (string) $this->mensajeDe($evaluador1, 'pendientes_evaluar'));
-        $this->assertStringContainsString('2 aspirantes pendientes', (string) $this->mensajeDe($evaluador2, 'pendientes_evaluar'));
+        $this->assertStringContainsString('1 aspirante pendiente', (string) $this->mensajeDe($evaluador2, 'pendientes_evaluar'));
         $this->assertSame($this->ids([$evaluador1, $evaluador2, $e['instructor']]), $this->recibidos('pendientes_evaluar'));
         $this->assertSame($this->ids([$seleccionador, $e['instructor']]), $this->recibidos('pendientes_seleccion'));
         $this->assertSame([], $this->recibidos('convocatorias_por_cerrar'));

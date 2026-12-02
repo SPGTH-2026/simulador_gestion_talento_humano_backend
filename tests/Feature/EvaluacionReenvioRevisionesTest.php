@@ -57,7 +57,7 @@ class EvaluacionReenvioRevisionesTest extends TestCase
         // retrocede un segundo) y el evaluador la rehace con EXACTAMENTE el mismo contenido que tenía al designarla.
         $this->reemplazarHojaDeVida()->assertOk();
         $this->evaluar($this->evaluadorA)->assertOk();
-        $this->evaluar($this->evaluadorB)->assertOk();
+        $this->evaluarAparte($this->evaluadorB)->assertOk();
 
         // Con la regla por fecha la referencia volvía a estar vigente por coincidencia de segundos. Con la revisión no.
         $this->assertSame($a->fresh()->updated_at->toIso8601String(), '2026-11-15T10:00:00+00:00');
@@ -87,7 +87,7 @@ class EvaluacionReenvioRevisionesTest extends TestCase
     public function test_una_referencia_antigua_vigente_sigue_vigente_hasta_el_primer_cambio_real(): void
     {
         $this->evaluar($this->evaluadorA)->assertOk();
-        $this->evaluar($this->evaluadorB)->assertOk();
+        $this->evaluarAparte($this->evaluadorB)->assertOk();
         $a = Evaluacion::where('evaluador_id', $this->evaluadorA->id)->sole();
         $this->referenciaAntigua($a); // foto de fecha igual a la de la evaluación: vigente con la regla de antes
 
@@ -104,7 +104,7 @@ class EvaluacionReenvioRevisionesTest extends TestCase
     public function test_una_referencia_antigua_ya_invalida_sigue_invalida_aunque_la_fecha_vuelva_a_coincidir(): void
     {
         $this->evaluar($this->evaluadorA)->assertOk();
-        $this->evaluar($this->evaluadorB)->assertOk();
+        $this->evaluarAparte($this->evaluadorB)->assertOk();
         $a = Evaluacion::where('evaluador_id', $this->evaluadorA->id)->sole();
         // La foto guarda una fecha anterior: con la regla de antes ya estaba invalidada.
         $this->referenciaAntigua($a, '2026-11-15 09:59:00');
@@ -127,7 +127,7 @@ class EvaluacionReenvioRevisionesTest extends TestCase
     public function test_el_relleno_deja_en_cero_la_referencia_cuya_evaluacion_ya_no_existe_o_se_reabrio(): void
     {
         $this->evaluar($this->evaluadorA)->assertOk();
-        $this->evaluar($this->evaluadorB)->assertOk();
+        $this->evaluarAparte($this->evaluadorB)->assertOk();
         $a = Evaluacion::where('evaluador_id', $this->evaluadorA->id)->sole();
         $b = Evaluacion::where('evaluador_id', $this->evaluadorB->id)->sole();
 
@@ -145,7 +145,7 @@ class EvaluacionReenvioRevisionesTest extends TestCase
     public function test_el_relleno_trata_un_cumplimiento_nulo_como_la_regla_anterior_y_no_como_cero(): void
     {
         $this->evaluar($this->evaluadorA)->assertOk();
-        $this->evaluar($this->evaluadorB)->assertOk();
+        $this->evaluarAparte($this->evaluadorB)->assertOk();
         $a = Evaluacion::where('evaluador_id', $this->evaluadorA->id)->sole();
         $b = Evaluacion::where('evaluador_id', $this->evaluadorB->id)->sole();
 

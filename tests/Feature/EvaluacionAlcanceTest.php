@@ -42,7 +42,7 @@ class EvaluacionAlcanceTest extends TestCase
         $this->assertNotContains($ajenas->id, $ids);
     }
 
-    public function test_evaluador_no_ve_la_evaluacion_de_otro_evaluador(): void
+    public function test_evaluador_ve_la_evaluacion_compartida_aunque_la_haya_creado_otro(): void
     {
         $ficha = $this->ficha('2896411');
         $yo = $this->usuario(Role::Aprendiz, 'evaluador', ['ficha_id' => $ficha->id]);
@@ -56,9 +56,11 @@ class EvaluacionAlcanceTest extends TestCase
             'estado' => 'finalizada',
         ]);
 
+        // Cada aspirante tiene una sola evaluación, compartida por todo el que califica: se ve aunque la haya creado otro.
         $this->actingAs($yo)->getJson('/api/evaluaciones')
             ->assertOk()
-            ->assertJsonPath('data.0.evaluacion', null);
+            ->assertJsonPath('data.0.evaluacion.evaluador_id', $otro->id)
+            ->assertJsonPath('data.0.evaluacion.estado', 'finalizada');
     }
 
     // ── Registrar evaluación ───────────────────────────────────────────

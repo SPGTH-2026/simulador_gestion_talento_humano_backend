@@ -114,6 +114,37 @@ trait EvaluacionReenvioReferenciaAyudas
         ], $cambios));
     }
 
+    /**
+     * Evaluación propia de otro evaluador, como existían en los datos antiguos (una fila por evaluador). Hoy la API ya no las
+     * crea —cada aspirante tiene una sola evaluación compartida—, pero las que ya existían siguen vigentes y la referencia
+     * documental de Selección se designa entre ellas. Para obtenerla con la lógica real, la evaluación existente se aparta un
+     * momento a otra postulación mientras el otro evaluador guarda la suya.
+     *
+     * @param  array<string,mixed>  $cambios
+     */
+    private function evaluarAparte(User $actor, array $cambios = [])
+    {
+        // Quien ya tiene su evaluación propia sigue editándola.
+        if (Evaluacion::where('postulacion_id', $this->postulacion->id)->where('evaluador_id', $actor->id)->exists()) {
+            return $this->evaluar($actor, $cambios);
+        }
+
+        $existentes = Evaluacion::where('postulacion_id', $this->postulacion->id)->pluck('id');
+        $refugio = Postulacion::create([
+            'convocatoria_id' => $this->convocatoria->id,
+            'user_id' => $this->usuario(Role::Aspirante)->id,
+            'estado_id' => $this->parametroId('estado_postulacion', 'postulada'),
+            'fecha_postulacion' => now(),
+        ]);
+        Evaluacion::whereIn('id', $existentes)->update(['postulacion_id' => $refugio->id]);
+
+        try {
+            return $this->evaluar($actor, $cambios);
+        } finally {
+            Evaluacion::whereIn('id', $existentes)->update(['postulacion_id' => $this->postulacion->id]);
+        }
+    }
+
     private function urlReferencia(): string
     {
         return "/api/seleccion/convocatorias/{$this->convocatoria->id}/candidatos/{$this->postulacion->id}/referencia-documental";
@@ -129,7 +160,7 @@ trait EvaluacionReenvioReferenciaAyudas
     private function conReferenciaVigente(array $cambiosDeA = []): Evaluacion
     {
         $this->evaluar($this->evaluadorA, $cambiosDeA)->assertOk();
-        $this->evaluar($this->evaluadorB)->assertOk();
+        $this->evaluarAparte($this->evaluadorB)->assertOk();
         $this->assertSame('requiere_revision', $this->referencia()['estado_documental']);
 
         $a = Evaluacion::where('evaluador_id', $this->evaluadorA->id)->sole();

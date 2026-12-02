@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ListadoConvocatoriasController;
 use App\Http\Controllers\Api\TareasProgramadasController;
 use App\Http\Controllers\Api\EvaluacionController;
 use App\Http\Controllers\Api\EvaluacionAspiranteController;
+use App\Http\Controllers\Api\EvaluacionColaboracionController;
 use App\Http\Controllers\Api\EvaluacionCorreccionController;
 use App\Http\Controllers\Api\EvaluacionListadoController;
 use App\Http\Controllers\Api\FichaController;
@@ -261,6 +262,9 @@ Route::middleware(['auth:sanctum', 'verified', 'ficha'])->group(function () {
     Route::get('evaluaciones', [EvaluacionListadoController::class, 'index'])->middleware('can:evaluacion:ver');
     Route::get('evaluaciones/{postulacion}', [EvaluacionController::class, 'show'])->middleware('can:evaluacion:ver');
     Route::put('evaluaciones/{postulacion}', [EvaluacionController::class, 'upsert'])->middleware('can:evaluacion:evaluar');
+    // Quién más tiene abierta la evaluación y lo que calificaron los demás (la pantalla lo consulta cada pocos segundos).
+    Route::post('evaluaciones/{postulacion}/colaboracion', [EvaluacionColaboracionController::class, 'latido'])
+        ->middleware('can:evaluacion:ver')->whereNumber('postulacion');
     // Autorización excepcional de una ronda de corrección (Instructor en sus fichas, Superadmin en todas).
     Route::post('evaluaciones/{postulacion}/correcciones/autorizacion', [EvaluacionCorreccionController::class, 'autorizarReapertura'])
         ->middleware('can:evaluacion:evaluar')->whereNumber('postulacion');

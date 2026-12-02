@@ -59,7 +59,7 @@ class EvaluacionReenvioDocumentalTest extends TestCase
         // Un minuto después el evaluador vuelve a finalizar: ya no quedan documentos pendientes de revisar.
         Carbon::setTestNow('2026-11-15 10:06:00');
         $this->evaluar($this->evaluadorA, ['observaciones' => 'Tercer cambio.'])->assertOk();
-        $this->evaluar($this->evaluadorB)->assertOk();
+        $this->evaluarAparte($this->evaluadorB)->assertOk();
         $this->assertSame([], $this->documentosActualizados($this->evaluadorA));
         $this->assertSame('requiere_revision', $this->referencia()['estado_documental']);
 

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Evaluacion;
 use App\Models\Postulacion;
@@ -50,17 +49,13 @@ class EvaluacionController extends Controller
             'skills',
         ]);
 
+        // Un aspirante tiene UNA evaluación, la misma para todo el que califica (aprendices, instructor, super admin): lo que
+        // cambia uno lo ve el otro. Si hay filas antiguas de varios evaluadores, se muestra la más relevante.
         $actor = $request->user();
-        $queryEval = Evaluacion::query()
-            ->with('evaluador:id,name,email,subrole')
-            ->where('postulacion_id', $postulacion->id);
-
-        if (! in_array($actor->role, [Role::Instructor, Role::SuperAdmin], true)) {
-            $queryEval->where('evaluador_id', $actor->id);
-            $evaluacion = $queryEval->first();
-        } else {
-            $evaluacion = $this->seleccionarEvaluacionVisible($queryEval->get());
-        }
+        $evaluacion = $this->evaluacionDe(
+            $actor,
+            Evaluacion::query()->with('evaluador:id,name,email,subrole')->where('postulacion_id', $postulacion->id)->get(),
+        );
 
         return response()->json(['data' => $this->presentar($postulacion, $evaluacion, $actor, true)]);
     }
@@ -79,6 +74,8 @@ class EvaluacionController extends Controller
             'criterios.*.ponderacion' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'perfil' => ['nullable', 'array'],
             'cumplimiento' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            // Revisión de la evaluación que la persona tenía en pantalla (0 = todavía no había evaluación).
+            'revision' => ['nullable', 'integer', 'min:0'],
         ]);
 
         // Si el evaluador manda a corregir, debe indicar qué documento(s) no
@@ -125,28 +122,25 @@ class EvaluacionController extends Controller
             $rondas = app(RondasCorreccion::class);
             $rondas->convertirLegadas($postulacion);
 
-            // El Instructor/super_admin administra el proceso: si ya existe una
-            // evaluación de un aprendiz evaluador, la edita; si no existe, crea
-            // la suya. El evaluador siempre guarda la suya.
-            if (in_array($actor->role, [Role::Instructor, Role::SuperAdmin], true)) {
-                $existente = $this->seleccionarEvaluacionVisible(
-                    Evaluacion::where('postulacion_id', $postulacion->id)->get()
-                );
-                $evaluacion = $existente ?? new Evaluacion([
-                    'postulacion_id' => $postulacion->id,
-                    'evaluador_id' => $actor->id,
-                ]);
-            } else {
-                $evaluacion = Evaluacion::firstOrNew([
-                    'postulacion_id' => $postulacion->id,
-                    'evaluador_id' => $actor->id,
-                ]);
-            }
+            // Una sola evaluación por aspirante, compartida por todo el que califica: si ya existe (de quien sea) se edita; si
+            // no, la crea quien guarda primero.
+            $existente = $this->evaluacionDe($actor, Evaluacion::where('postulacion_id', $postulacion->id)->get());
+            $evaluacion = $existente ?? new Evaluacion([
+                'postulacion_id' => $postulacion->id,
+                'evaluador_id' => $actor->id,
+            ]);
 
             // Con la fila bloqueada: dos guardados simultáneos de la misma evaluación se serializan y cada cambio real
             // suma su propia revisión.
             if ($evaluacion->exists) {
                 $evaluacion = Evaluacion::query()->lockForUpdate()->findOrFail($evaluacion->id);
+            }
+
+            // Control de versión: quien guarda manda la revisión que tenía en pantalla (0 si no había evaluación). Si otra
+            // persona guardó en medio, no se pisa su trabajo: se avisa para que la pantalla cargue sus cambios y se guarde de nuevo.
+            $revisionBase = $datos['revision'] ?? null;
+            if ($revisionBase !== null && (int) $revisionBase !== ($evaluacion->exists ? (int) $evaluacion->revision : 0)) {
+                abort(409, 'Otra persona acaba de guardar cambios en esta evaluación. Se cargaron sus cambios: revisa y guarda de nuevo.');
             }
 
             $estadoNuevo = $datos['estado'] ?? 'en_proceso';
@@ -253,8 +247,9 @@ class EvaluacionController extends Controller
             // evaluación nueva nace en la revisión 1.
             if ($existia) {
                 DB::table('evaluaciones')->where('id', $evaluacion->id)->increment('revision');
-                $evaluacion->refresh();
             }
+            // Una evaluación nueva también se recarga: la revisión inicial la pone la base y la pantalla la necesita.
+            $evaluacion->refresh();
 
             // Finalizar cierra la ronda que siga abierta: la evaluación ya es el resultado y el aspirante no debe poder seguir
             // reemplazando documentos ni ver «Ir a corregir» (el plazo termina en este momento).

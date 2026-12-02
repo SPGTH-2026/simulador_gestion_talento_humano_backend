@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Concerns;
 
+use App\Enums\Role;
 use App\Models\Evaluacion;
 use App\Models\Parametro;
 use App\Models\Postulacion;
@@ -37,6 +38,21 @@ trait PresentaEvaluacion
                 $e->id,
             ])
             ->first();
+    }
+
+    /**
+     * La evaluación que ve y edita `$actor` entre las de una postulación. Cada aspirante tiene UNA evaluación compartida por
+     * todo el que califica; quien ya tenía una propia de datos antiguos (una fila por evaluador) sigue con la suya, para no
+     * cambiar en silencio lo que otra persona dejó guardado ni las referencias que se designaron sobre ella.
+     */
+    private function evaluacionDe(User $actor, $evaluaciones): ?Evaluacion
+    {
+        // El Instructor/super_admin siempre trabaja sobre la más representativa (ver seleccionarEvaluacionVisible).
+        if (in_array($actor->role, [Role::Instructor, Role::SuperAdmin], true)) {
+            return $this->seleccionarEvaluacionVisible($evaluaciones);
+        }
+
+        return $evaluaciones->firstWhere('evaluador_id', $actor->id) ?? $this->seleccionarEvaluacionVisible($evaluaciones);
     }
 
     private function presentar(Postulacion $p, ?Evaluacion $e, ?User $actor = null, bool $conCorreccion = false): array
@@ -107,6 +123,8 @@ trait PresentaEvaluacion
                 'evaluador' => $e->evaluador?->name ?? $e->evaluador?->email,
                 'es_propia' => $actor !== null && (int) $e->evaluador_id === (int) $actor->id,
                 'puntaje_total' => $e->puntaje_total,
+                // Sube con cada cambio real: la pantalla lo manda al guardar para no pisar lo que otra persona guardó antes.
+                'revision' => (int) $e->revision,
                 'estado' => $e->estado,
                 'observaciones' => $e->observaciones,
                 'cumplimiento' => $e->cumplimiento,

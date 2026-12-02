@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\PostulacionEstado;
-use App\Enums\Role;
 use App\Models\Convocatoria;
 use App\Models\Evaluacion;
 use App\Models\Ficha;
@@ -71,19 +70,14 @@ class EvaluacionListadoController extends Controller
 
         $postIds = $pagina->getCollection()->pluck('id');
 
-        // El evaluador ve SU propia evaluación. El instructor/super_admin ve lo
-        // que realizaron los evaluadores (cualquier evaluación de la postulación,
-        // priorizando la más relevante/reciente) para ir mirando el proceso.
+        // Cada aspirante tiene una evaluación compartida: todo el que califica ve la misma (si hay filas antiguas de varios
+        // evaluadores, la más relevante).
         $evaluaciones = Evaluacion::query()
             ->with('evaluador:id,name,email,subrole')
             ->whereIn('postulacion_id', $postIds)
-            ->when(
-                ! in_array($actor->role, [Role::Instructor, Role::SuperAdmin], true),
-                fn ($q) => $q->where('evaluador_id', $actor->id)
-            )
             ->get()
             ->groupBy('postulacion_id')
-            ->map(fn ($grupo) => $this->seleccionarEvaluacionVisible($grupo));
+            ->map(fn ($grupo) => $this->evaluacionDe($actor, $grupo));
 
         // Las rondas de corrección de toda la página se leen juntas: pedirlas fila por fila eran cuatro consultas por aspirante.
         $rondas = app(RondasCorreccion::class);

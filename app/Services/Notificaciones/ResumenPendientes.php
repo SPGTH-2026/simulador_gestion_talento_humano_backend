@@ -70,7 +70,7 @@ final class ResumenPendientes
         $creados = 0;
 
         if ($instructor || $usuario->subrole === 'evaluador') {
-            $n = $this->porEvaluar($ficha->id, $instructor ? null : $usuario->id);
+            $n = $this->porEvaluar($ficha->id);
             $creados += $this->enviarSiHay($usuario, TipoNotificacion::PendientesEvaluar, $n, $inicioDia,
                 'Aspirantes por evaluar',
                 fn () => "Tienes {$this->cuenta($n, 'aspirante pendiente', 'aspirantes pendientes')} por evaluar en la ficha {$codigo}.",
@@ -139,8 +139,8 @@ final class ResumenPendientes
         return $creados;
     }
 
-    /** Postulaciones enviadas, de personas activas, sin evaluación finalizada (por el evaluador, o por nadie si es null). */
-    private function porEvaluar(int $fichaId, ?int $evaluadorId): int
+    /** Postulaciones enviadas, de personas activas, sin evaluación finalizada. La evaluación es una por aspirante, de todos. */
+    private function porEvaluar(int $fichaId): int
     {
         return Postulacion::query()
             ->whereHas('estado', fn ($q) => $q->where('codigo', PostulacionEstado::Postulada->value))
@@ -148,7 +148,6 @@ final class ResumenPendientes
             ->whereHas('user', fn ($q) => $q->where('active', true))
             ->whereNotIn('id', Evaluacion::query()
                 ->where('estado', 'finalizada')
-                ->when($evaluadorId !== null, fn ($q) => $q->where('evaluador_id', $evaluadorId))
                 ->select('postulacion_id'))
             ->count();
     }
